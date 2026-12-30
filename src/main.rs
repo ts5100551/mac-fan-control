@@ -5,6 +5,7 @@ mod icon;
 mod install;
 mod ipc;
 mod smc;
+mod theme;
 mod tray;
 mod window;
 

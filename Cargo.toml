@@ -8,6 +8,8 @@ license = "MIT"
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "system_fonts", "accesskit"] }
 egui_plot = "0.39.0"
 libc = "0.2.192"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSStatusBarButton", "NSStatusItem", "NSView"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tray-icon = "0.29.0"

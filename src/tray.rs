@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use objc2::MainThreadMarker;
+use objc2_app_kit::NSAppearanceCustomization;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use winit::application::ApplicationHandler;
@@ -17,7 +19,7 @@ use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
 use winit::window::WindowId;
 
 use crate::config::{AUTO, Config, Mode};
-use crate::icon::{Heat, Look};
+use crate::icon::Look;
 use crate::install;
 use crate::ipc::{Client, Request, Status, VERSION};
 use crate::smc::{Smc, Source};
@@ -178,15 +180,10 @@ impl Tray {
         let _ = icon.set_tooltip(Some(format!("{reading}\n{profile}：{service}")));
         let load = fans.iter().map(|f| f.load()).fold(0.0, f32::max);
         let engaged = status.is_ok_and(|s| s.engaged);
-        let look = Look::new(temps.get(&Source::Hottest), load, engaged);
+        let look = Look::new(load, engaged, dark_menu_bar(icon));
         if self.look != Some(look) {
-            let result = image(look).and_then(|i| {
-                match look.heat {
-                    Heat::Normal => icon.set_icon_templated(Some(i)),
-                    Heat::Warm | Heat::Hot => icon.set_icon(Some(i)),
-                }
-                .map_err(|e| e.to_string())
-            });
+            let result =
+                image(look).and_then(|i| icon.set_icon(Some(i)).map_err(|e| e.to_string()));
             match result {
                 Ok(()) => self.look = Some(look),
                 Err(e) => eprintln!("cannot update icon: {e}"),
@@ -216,6 +213,15 @@ impl Tray {
     }
 }
 
+/// The menu bar follows the wallpaper, not the system theme, so ask the item itself.
+fn dark_menu_bar(icon: &TrayIcon) -> bool {
+    let button = icon
+        .ns_status_item()
+        .zip(MainThreadMarker::new())
+        .and_then(|(item, main_thread)| item.button(main_thread));
+    button.is_none_or(|b| b.effectiveAppearance().name().to_string().contains("Dark"))
+}
+
 fn image(look: Look) -> Result<Icon, String> {
     let size = ICON_SIZE as u32;
     Icon::from_rgba(look.render(ICON_SIZE), size, size).map_err(|e| e.to_string())
@@ -229,14 +235,14 @@ impl ApplicationHandler<MenuEvent> for Tray {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         // The status item can only be created once the event loop runs.
         if cause == StartCause::Init {
-            let look = Look::new(None, 0.0, false);
+            let look = Look::new(0.0, false, true);
             let built = self
                 .build_menu()
                 .map_err(|e| e.to_string())
                 .and_then(|menu| {
                     TrayIconBuilder::new()
                         .with_menu(Box::new(menu))
-                        .with_icon_templated(image(look)?)
+                        .with_icon(image(look)?)
                         .build()
                         .map_err(|e| e.to_string())
                 });
