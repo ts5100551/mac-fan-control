@@ -185,6 +185,12 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
+每個 PR 都會由 GitHub Actions 在 macOS 上執行以上檢查，並打包 App。到該次執行頁面下方的 Artifacts 就能下載 zip（需要登入 GitHub，保留 90 天）。這是測試用的版本，沒有經過 Apple 公證，解壓縮後要先解除隔離才能開啟：
+
+```bash
+xattr -dr com.apple.quarantine "Mac Fan Control.app"
+```
+
 | 檔案 | 內容 |
 |---|---|
 | `src/smc.rs` | 讀寫 AppleSMC、感測器清單 |
