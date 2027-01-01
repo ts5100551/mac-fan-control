@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          echo "RUST_VERSION=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: macos-26-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+      - name: Build the app
+        run: ./scripts/bundle.sh
+      # ditto keeps the executable bit and the signature, which a plain artifact
+      # upload would lose.
+      - name: Check and zip the app
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          app="dist/Mac Fan Control.app"
+          plutil -lint "$app/Contents/Info.plist"
+          lipo "$app/Contents/MacOS/mac-fan-control" -verify_arch arm64
+          zip="$RUNNER_TEMP/Mac-Fan-Control-$(echo "$COMMIT" | cut -c1-7).zip"
+          ditto -c -k --keepParent "$app" "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/unzipped"
+          codesign --verify --strict "$RUNNER_TEMP/unzipped/Mac Fan Control.app"
+          # An unknown command prints the usage and never touches the fans.
+          ("$RUNNER_TEMP/unzipped/Mac Fan Control.app/Contents/MacOS/mac-fan-control" help 2>&1 || true) | grep "用法"
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.ZIP }}
+          archive: false
+          if-no-files-found: error
