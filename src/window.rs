@@ -797,7 +797,7 @@ pub fn run() -> Result<(), String> {
         ..Default::default()
     };
     eframe::run_native(
-        "Mac Fan Control",
+        "Fanlet",
         options,
         Box::new(move |context| {
             apply(&context.egui_ctx);

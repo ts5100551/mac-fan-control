@@ -49,15 +49,15 @@ jobs:
         env:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          app="dist/Mac Fan Control.app"
+          app="dist/Fanlet.app"
           plutil -lint "$app/Contents/Info.plist"
-          lipo "$app/Contents/MacOS/mac-fan-control" -verify_arch arm64
-          zip="$RUNNER_TEMP/Mac-Fan-Control-$(echo "$COMMIT" | cut -c1-7).zip"
+          lipo "$app/Contents/MacOS/fanlet" -verify_arch arm64
+          zip="$RUNNER_TEMP/Fanlet-$(echo "$COMMIT" | cut -c1-7).zip"
           ditto -c -k --keepParent "$app" "$zip"
           ditto -x -k "$zip" "$RUNNER_TEMP/unzipped"
-          codesign --verify --strict "$RUNNER_TEMP/unzipped/Mac Fan Control.app"
+          codesign --verify --strict "$RUNNER_TEMP/unzipped/Fanlet.app"
           # An unknown command prints the usage and never touches the fans.
-          ("$RUNNER_TEMP/unzipped/Mac Fan Control.app/Contents/MacOS/mac-fan-control" help 2>&1 || true) | grep "用法"
+          ("$RUNNER_TEMP/unzipped/Fanlet.app/Contents/MacOS/fanlet" help 2>&1 || true) | grep "用法"
           echo "ZIP=$zip" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:

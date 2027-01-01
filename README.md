@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/icon.svg" width="140" alt="Mac Fan Control 圖示">
+  <img src="assets/icon.svg" width="140" alt="Fanlet 圖示">
 </p>
 
-# Mac Fan Control
+# Fanlet
 
 用 Rust 寫的 macOS 選單列風扇控制程式，可以固定轉速，也可以依溫度自動調速。結束程式、當機或睡眠時，風扇都會交還給系統控制。
 
@@ -47,14 +47,14 @@
 2. 安裝背景服務。macOS 只允許 root 寫入風扇設定，所以需要 `sudo`：
 
    ```bash
-   sudo ./target/release/mac-fan-control install
+   sudo ./target/release/fanlet install
    ```
 
 3. 安裝並開啟 App：
 
    ```bash
-   cp -R "dist/Mac Fan Control.app" /Applications/
-   open "/Applications/Mac Fan Control.app"
+   cp -R "dist/Fanlet.app" /Applications/
+   open "/Applications/Fanlet.app"
    ```
 
 選單列出現風扇圖示就完成了。第一次開啟時是「自動」，選擇設定檔之後才會開始控制風扇。
@@ -98,20 +98,20 @@
 
 按「套用並使用」會儲存並立即啟用；按「只儲存」不會切換設定檔，但如果修改的是使用中的設定檔，也會立即生效。
 
-設定存放在 `~/Library/Application Support/mac-fan-control/config.json`。檔案如果損壞，程式會顯示錯誤，不會用預設值覆蓋它。
+設定存放在 `~/Library/Application Support/fanlet/config.json`。檔案如果損壞，程式會顯示錯誤，不會用預設值覆蓋它。
 
 ### 指令列
 
-執行檔位於 `target/release/mac-fan-control`，也包含在 App 的 `Contents/MacOS/` 裡。
+執行檔位於 `target/release/fanlet`，也包含在 App 的 `Contents/MacOS/` 裡。
 
 | 指令 | 作用 |
 |---|---|
-| `mac-fan-control` | 啟動選單列程式 |
-| `mac-fan-control window` | 開啟設定視窗 |
-| `mac-fan-control status` | 顯示溫度、轉速與背景服務狀態 |
-| `mac-fan-control set <0-100>` | 以固定百分比控制，按 Ctrl-C 恢復自動 |
-| `sudo mac-fan-control install` | 安裝或更新背景服務 |
-| `sudo mac-fan-control uninstall` | 移除背景服務並恢復自動 |
+| `fanlet` | 啟動選單列程式 |
+| `fanlet window` | 開啟設定視窗 |
+| `fanlet status` | 顯示溫度、轉速與背景服務狀態 |
+| `fanlet set <0-100>` | 以固定百分比控制，按 Ctrl-C 恢復自動 |
+| `sudo fanlet install` | 安裝或更新背景服務 |
+| `sudo fanlet uninstall` | 移除背景服務並恢復自動 |
 
 同一時間只能有一個程式控制風扇。使用 `set` 之前，請先把選單列切到「自動」。
 
@@ -135,11 +135,34 @@
 ```bash
 git pull
 ./scripts/bundle.sh
-sudo ./target/release/mac-fan-control install
-rm -rf "/Applications/Mac Fan Control.app"
-cp -R "dist/Mac Fan Control.app" /Applications/
-open "/Applications/Mac Fan Control.app"
+sudo ./target/release/fanlet install
+rm -rf "/Applications/Fanlet.app"
+cp -R "dist/Fanlet.app" /Applications/
+open "/Applications/Fanlet.app"
 ```
+
+### 從 Mac Fan Control 換到 Fanlet
+
+本程式原名 Mac Fan Control。裝過舊版的話，不用先解除安裝，照以下步驟更換：
+
+1. 從舊版的選單列選「結束並恢復自動」。
+2. 在專案資料夾建置，並安裝新的背景服務。安裝時會先停止並移除舊的背景服務，兩者不會同時控制風扇：
+
+   ```bash
+   git pull
+   ./scripts/bundle.sh
+   sudo ./target/release/fanlet install
+   ```
+
+3. 換掉 App：
+
+   ```bash
+   rm -rf "/Applications/Mac Fan Control.app"
+   cp -R dist/Fanlet.app /Applications/
+   open /Applications/Fanlet.app
+   ```
+
+Fanlet 會沿用原本的設定檔與「登入時啟動」。舊的設定檔只會讀取、不會更動，第一次儲存後改用新的位置。在 Fanlet 切換或儲存過一次設定檔之後，才可以刪除 `~/Library/Application Support/mac-fan-control`，太早刪除會遺失原本的設定。
 
 ## 解除安裝
 
@@ -147,19 +170,19 @@ open "/Applications/Mac Fan Control.app"
 2. 移除背景服務，這也會刪除它的記錄檔：
 
    ```bash
-   sudo "/Applications/Mac Fan Control.app/Contents/MacOS/mac-fan-control" uninstall
+   sudo "/Applications/Fanlet.app/Contents/MacOS/fanlet" uninstall
    ```
 
-3. 將「應用程式」裡的 Mac Fan Control 丟到垃圾桶。
-4. 不需要保留設定的話，再刪除 `~/Library/Application Support/mac-fan-control`。
+3. 將「應用程式」裡的 Fanlet 丟到垃圾桶。
+4. 不需要保留設定的話，再刪除 `~/Library/Application Support/fanlet`；如果是從 Mac Fan Control 換過來的，也刪除同一處的 `mac-fan-control`，否則重新安裝時會再讀到舊設定。
 
 ## 疑難排解
 
-先執行 `mac-fan-control status` 查看背景服務狀態。更多細節在背景服務的記錄檔 `/var/log/mac-fan-control.log`。
+先執行 `fanlet status` 查看背景服務狀態。更多細節在背景服務的記錄檔 `/var/log/fanlet.log`。
 
 | 狀況 | 處理方式 |
 |---|---|
-| 顯示「背景服務版本不符，請重新安裝」 | 重新執行 `sudo ./target/release/mac-fan-control install` |
+| 顯示「背景服務版本不符，請重新安裝」 | 重新執行 `sudo ./target/release/fanlet install` |
 | 顯示「Macs Fan Control 正在執行，已停止控制」 | 結束 Macs Fan Control，控制會自動恢復 |
 | 顯示「風扇設定被其他程式改寫，已停止控制」 | 關閉另一個程式的風扇控制，再把設定檔切到「自動」後切回來 |
 | 顯示「另一個用戶端正在控制風扇」 | 結束正在執行的 `set` 指令 |
@@ -188,7 +211,7 @@ cargo fmt --check
 每個 PR 都會由 GitHub Actions 在 macOS 上執行以上檢查，並打包 App。到該次執行頁面下方的 Artifacts 就能下載 zip（需要登入 GitHub，保留 90 天）。這是測試用的版本，沒有經過 Apple 公證，解壓縮後要先解除隔離才能開啟：
 
 ```bash
-xattr -dr com.apple.quarantine "Mac Fan Control.app"
+xattr -dr com.apple.quarantine "Fanlet.app"
 ```
 
 | 檔案 | 內容 |

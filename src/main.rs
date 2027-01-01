@@ -18,7 +18,7 @@ use ipc::{Client, Request};
 use smc::{SENSORS, Smc, Source};
 
 const USAGE: &str = "\
-用法：mac-fan-control [指令]
+用法：fanlet [指令]
 
   （無）           啟動選單列程式
   window           開啟設定視窗

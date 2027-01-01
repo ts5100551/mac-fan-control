@@ -1,14 +1,14 @@
 #!/bin/sh
-# Build "dist/Mac Fan Control.app", ad-hoc signed for this machine only.
+# Build "dist/Fanlet.app", ad-hoc signed for this machine only.
 set -eu
 cd "$(dirname "$0")/.."
 
 cargo build --release
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-app="dist/Mac Fan Control.app"
+app="dist/Fanlet.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/mac-fan-control "$app/Contents/MacOS/"
+cp target/release/fanlet "$app/Contents/MacOS/"
 cp assets/AppIcon.icns "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -16,13 +16,13 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>mac-fan-control</string>
+	<string>fanlet</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.mac-fan-control</string>
+	<string>io.github.ts5100551.fanlet</string>
 	<key>CFBundleName</key>
-	<string>Mac Fan Control</string>
+	<string>Fanlet</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
