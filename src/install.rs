@@ -3,17 +3,28 @@
 use std::os::unix::fs::{PermissionsExt, chown};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{env, fs, io};
+use std::time::Duration;
+use std::{env, fs, io, thread};
 
 use crate::daemon::process_running;
 use crate::ipc::SOCKET;
 use crate::smc::{self, Smc};
 
-const LABEL: &str = "local.mac-fan-control.daemon";
-const BINARY: &str = "/Library/PrivilegedHelperTools/local.mac-fan-control.daemon";
-const PLIST: &str = "/Library/LaunchDaemons/local.mac-fan-control.daemon.plist";
-const LOG: &str = "/var/log/mac-fan-control.log";
-const LOGIN_LABEL: &str = "local.mac-fan-control.tray";
+const LABEL: &str = "io.github.ts5100551.fanlet.daemon";
+const BINARY: &str = "/Library/PrivilegedHelperTools/io.github.ts5100551.fanlet.daemon";
+const PLIST: &str = "/Library/LaunchDaemons/io.github.ts5100551.fanlet.daemon.plist";
+const LOG: &str = "/var/log/fanlet.log";
+const LOGIN_LABEL: &str = "io.github.ts5100551.fanlet.tray";
+
+// Left behind by versions from before the app was renamed.
+const FORMER_LABEL: &str = "local.mac-fan-control.daemon";
+const FORMER_FILES: [&str; 4] = [
+    "/Library/LaunchDaemons/local.mac-fan-control.daemon.plist",
+    "/Library/PrivilegedHelperTools/local.mac-fan-control.daemon",
+    "/var/run/mac-fan-control.sock",
+    "/var/log/mac-fan-control.log",
+];
+const FORMER_LOGIN_LABEL: &str = "local.mac-fan-control.tray";
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -70,13 +81,29 @@ fn launchctl(arguments: &[&str]) -> Result<(), String> {
     Err(format!("launchctl {} 失敗：{}", arguments[0], error.trim()))
 }
 
-/// Stops a running daemon, which hands the fans back as it exits.
-fn stop() -> Result<(), String> {
-    let target = format!("system/{LABEL}");
-    if launchctl(&["print", &target]).is_ok() {
-        launchctl(&["bootout", &target])?;
+/// Stops a running daemon, which hands the fans back as it exits. Returns only once it
+/// is gone, because two daemons must never write to the fans at the same time.
+fn stop(label: &str) -> Result<(), String> {
+    let target = format!("system/{label}");
+    let loaded = || launchctl(&["print", &target]).is_ok();
+    if !loaded() {
+        return Ok(());
     }
-    Ok(())
+    // May report an error while the daemon is still exiting, so wait before judging.
+    let result = launchctl(&["bootout", &target]);
+    for _ in 0..50 {
+        if !loaded() {
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+    result.and(Err(format!("背景服務 {label} 沒有停止")))
+}
+
+/// Removes the daemon installed under the app's former name.
+fn remove_former() -> Result<(), String> {
+    stop(FORMER_LABEL)?;
+    FORMER_FILES.into_iter().try_for_each(remove)
 }
 
 /// Write through a new root-owned file, so nothing can follow or modify a stale one.
@@ -109,7 +136,9 @@ pub fn install() -> Result<(), String> {
         .and_then(fs::read)
         .map_err(|e| format!("無法讀取執行檔：{e}"))?;
 
-    stop()?;
+    stop(LABEL)?;
+    // Before the new files exist, so a failure cannot leave both to start at boot.
+    remove_former()?;
     fs::create_dir_all("/Library/PrivilegedHelperTools").map_err(|e| e.to_string())?;
     place(BINARY, &binary, 0o755)?;
     let extra = format!(
@@ -125,7 +154,8 @@ pub fn install() -> Result<(), String> {
 
 pub fn uninstall() -> Result<(), String> {
     require_root("uninstall")?;
-    stop()?;
+    stop(LABEL)?;
+    remove_former()?;
     // The daemon restores the fans on exit; repeat it here in case it was not running.
     if !process_running("Macs Fan Control") {
         Smc::open()?.restore_auto()?;
@@ -137,18 +167,18 @@ pub fn uninstall() -> Result<(), String> {
     Ok(())
 }
 
-fn login_plist() -> Result<PathBuf, String> {
+fn login_plist(label: &str) -> Result<PathBuf, String> {
     let home = env::var_os("HOME").ok_or("沒有設定 HOME 環境變數")?;
-    Ok(Path::new(&home).join(format!("Library/LaunchAgents/{LOGIN_LABEL}.plist")))
+    Ok(Path::new(&home).join(format!("Library/LaunchAgents/{label}.plist")))
 }
 
 pub fn starts_at_login() -> bool {
-    login_plist().is_ok_and(|path| path.exists())
+    login_plist(LOGIN_LABEL).is_ok_and(|path| path.exists())
 }
 
 /// Takes effect at the next login; the running instance is left alone.
 pub fn set_start_at_login(enabled: bool) -> Result<(), String> {
-    let path = login_plist()?;
+    let path = login_plist(LOGIN_LABEL)?;
     let apply = || -> io::Result<()> {
         if !enabled {
             return fs::remove_file(&path);
@@ -159,6 +189,16 @@ pub fn set_start_at_login(enabled: bool) -> Result<(), String> {
         fs::write(&path, plist(LOGIN_LABEL, &arguments, ""))
     };
     apply().map_err(|e| format!("無法變更登入時啟動：{e}"))
+}
+
+/// Carries "start at login" over from the app's former name.
+pub fn migrate_login_item() -> Result<(), String> {
+    let former = login_plist(FORMER_LOGIN_LABEL)?;
+    if !former.exists() {
+        return Ok(());
+    }
+    set_start_at_login(true)?;
+    fs::remove_file(&former).map_err(|e| format!("無法移除 {}：{e}", former.display()))
 }
 
 #[cfg(test)]

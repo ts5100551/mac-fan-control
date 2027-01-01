@@ -96,9 +96,16 @@ impl Default for Config {
 }
 
 impl Config {
-    pub fn path() -> Result<PathBuf, String> {
+    fn path_in(folder: &str) -> Result<PathBuf, String> {
         let home = std::env::var_os("HOME").ok_or("沒有設定 HOME 環境變數")?;
-        Ok(PathBuf::from(home).join("Library/Application Support/mac-fan-control/config.json"))
+        Ok(PathBuf::from(home)
+            .join("Library/Application Support")
+            .join(folder)
+            .join("config.json"))
+    }
+
+    pub fn path() -> Result<PathBuf, String> {
+        Self::path_in("fanlet")
     }
 
     pub fn active_mode(&self) -> Option<&Mode> {
@@ -130,17 +137,27 @@ impl Config {
     }
 
     /// A missing file yields the defaults; an unreadable one is an error, never a reset.
+    ///
+    /// Until the first save, the file of the app's former name is used. It is only read,
+    /// so going back to the old version keeps working.
     pub fn load() -> Result<Self, String> {
-        let path = Self::path()?;
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(format!("無法讀取設定檔：{e}")),
-        };
-        let config: Self =
-            serde_json::from_str(&text).map_err(|e| format!("設定檔格式錯誤：{e}"))?;
-        config.validate()?;
-        Ok(config)
+        Self::load_first(&[Self::path()?, Self::path_in("mac-fan-control")?])
+    }
+
+    /// Only a missing file moves on to the next path; a damaged one is reported.
+    fn load_first(paths: &[PathBuf]) -> Result<Self, String> {
+        for path in paths {
+            let text = match fs::read_to_string(path) {
+                Ok(text) => text,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(format!("無法讀取設定檔：{e}")),
+            };
+            let config: Self =
+                serde_json::from_str(&text).map_err(|e| format!("設定檔格式錯誤：{e}"))?;
+            config.validate()?;
+            return Ok(config);
+        }
+        Ok(Self::default())
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -179,6 +196,30 @@ mod tests {
         config.validate().unwrap();
         let text = serde_json::to_string(&config).unwrap();
         assert_eq!(serde_json::from_str::<Config>(&text).unwrap(), config);
+    }
+
+    #[test]
+    fn former_settings_are_used_until_new_ones_exist() {
+        let folder = std::env::temp_dir().join(format!("fanlet-config-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let paths = [folder.join("new.json"), folder.join("former.json")];
+        let load = || Config::load_first(&paths);
+        let write = |path: &PathBuf, active: &str| {
+            let config = Config {
+                active: Some(active.into()),
+                ..Config::default()
+            };
+            fs::write(path, serde_json::to_string(&config).unwrap()).unwrap();
+        };
+        assert_eq!(load().unwrap(), Config::default());
+        write(&paths[1], "開發");
+        assert_eq!(load().unwrap().active.as_deref(), Some("開發"));
+        write(&paths[0], "安靜");
+        assert_eq!(load().unwrap().active.as_deref(), Some("安靜"));
+        // A damaged file must not silently bring the former settings back.
+        fs::write(&paths[0], "{").unwrap();
+        assert!(load().is_err());
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

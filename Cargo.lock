@@ -947,6 +947,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "fanlet"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui_plot",
+ "libc",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "serde",
+ "serde_json",
+ "tray-icon",
+ "winit",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1742,21 +1757,6 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
-
-[[package]]
-name = "mac-fan-control"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "egui_plot",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "serde",
- "serde_json",
- "tray-icon",
- "winit",
-]
 
 [[package]]
 name = "memchr"

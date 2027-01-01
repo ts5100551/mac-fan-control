@@ -318,6 +318,7 @@ pub fn run() -> Result<(), String> {
         Ok(config) => (config, None),
         Err(e) => (Config::default(), Some(e)),
     };
+    let error = error.or(install::migrate_login_item().err());
     let event_loop = EventLoop::<MenuEvent>::with_user_event()
         .with_activation_policy(ActivationPolicy::Accessory)
         .build()

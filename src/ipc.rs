@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Mode;
 
-pub const SOCKET: &str = "/var/run/mac-fan-control.sock";
+pub const SOCKET: &str = "/var/run/fanlet.sock";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_MESSAGE: u64 = 64 * 1024;
 

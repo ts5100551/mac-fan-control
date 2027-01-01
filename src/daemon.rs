@@ -390,7 +390,7 @@ pub fn run(uid: u32) -> Result<(), String> {
     thread::spawn(move || restore_on_signal(signals));
     thread::spawn(watch_power);
     thread::spawn(move || accept_loop(listener, uid));
-    eprintln!("mac-fan-control {VERSION} ready for uid {uid}");
+    eprintln!("fanlet {VERSION} ready for uid {uid}");
     loop {
         state().tick();
         thread::sleep(Duration::from_secs(1));
